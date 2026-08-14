@@ -1,6 +1,6 @@
 {
   "name": "@manggala31/schema-form-react",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Production-ready, JSON Schema-driven dynamic form generator component for React, Inertia.js, and Next.js applications.",
   "keywords": [
     "react",
