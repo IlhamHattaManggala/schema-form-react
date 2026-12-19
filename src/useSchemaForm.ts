@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { FormFieldSchema } from './types';
+import { isFieldVisible } from './conditions';
 
 export function useSchemaForm(
   schema: FormFieldSchema[],
@@ -20,51 +21,61 @@ export function useSchemaForm(
     });
   }, []);
 
-  const validate = useCallback(() => {
-    const newErrors: Record<string, string> = {};
+  const validateFields = useCallback(
+    (targetSchema: FormFieldSchema[]) => {
+      const newErrors: Record<string, string> = {};
 
-    schema.forEach((field) => {
-      const val = values[field.name];
-
-      if (field.required && (val === undefined || val === null || val === '')) {
-        newErrors[field.name] = `${field.label} is required.`;
-        return;
-      }
-
-      if (field.type === 'number' && val !== undefined && val !== '') {
-        const num = Number(val);
-        if (field.min !== undefined && num < field.min) {
-          newErrors[field.name] = `${field.label} must be at least ${field.min}.`;
+      targetSchema.forEach((field) => {
+        if (!isFieldVisible(field, values)) {
+          return;
         }
-        if (field.max !== undefined && num > field.max) {
-          newErrors[field.name] = `${field.label} cannot exceed ${field.max}.`;
-        }
-      }
 
-      if (field.pattern && val) {
-        const regex = new RegExp(field.pattern);
-        if (!regex.test(String(val))) {
-          newErrors[field.name] = `${field.label} format is invalid.`;
-        }
-      }
+        const val = values[field.name];
 
-      if (field.validate) {
-        const customErr = field.validate(val);
-        if (customErr) {
-          newErrors[field.name] = customErr;
+        if (field.required && (val === undefined || val === null || val === '')) {
+          newErrors[field.name] = `${field.label} is required.`;
+          return;
         }
-      }
-    });
 
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  }, [schema, values]);
+        if (field.type === 'number' && val !== undefined && val !== '') {
+          const num = Number(val);
+          if (field.min !== undefined && num < field.min) {
+            newErrors[field.name] = `${field.label} must be at least ${field.min}.`;
+          }
+          if (field.max !== undefined && num > field.max) {
+            newErrors[field.name] = `${field.label} cannot exceed ${field.max}.`;
+          }
+        }
+
+        if (field.pattern && val) {
+          const regex = new RegExp(field.pattern);
+          if (!regex.test(String(val))) {
+            newErrors[field.name] = `${field.label} format is invalid.`;
+          }
+        }
+
+        if (field.validate) {
+          const customErr = field.validate(val);
+          if (customErr) {
+            newErrors[field.name] = customErr;
+          }
+        }
+      });
+
+      setErrors(newErrors);
+      return Object.keys(newErrors).length === 0;
+    },
+    [values]
+  );
+
+  const validate = useCallback(() => validateFields(schema), [validateFields, schema]);
 
   return {
     values,
     errors,
     setFieldValue,
     validate,
+    validateFields,
     setValues,
   };
 }

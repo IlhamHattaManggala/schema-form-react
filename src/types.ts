@@ -16,10 +16,18 @@ export interface SelectOption {
   value: string | number;
 }
 
+export interface FieldDependencyRule {
+  field: string;
+  equals?: any;
+  notEquals?: any;
+  in?: any[];
+}
+
 export interface FormFieldSchema {
   name: string;
   label: string;
   type: FieldType;
+  section?: string;
   placeholder?: string;
   description?: string;
   required?: boolean;
@@ -28,6 +36,8 @@ export interface FormFieldSchema {
   pattern?: string;
   options?: SelectOption[];
   colSpan?: number; // 1 to 12
+  dependsOn?: FieldDependencyRule;
+  showIf?: Record<string, any> | ((values: Record<string, any>) => boolean);
   condition?: (values: Record<string, any>) => boolean;
   validate?: (value: any) => string | undefined;
 }
@@ -37,5 +47,8 @@ export interface SchemaFormProps {
   initialValues?: Record<string, any>;
   onSubmit: (values: Record<string, any>) => void;
   submitText?: string;
+  wizard?: boolean;
+  prevText?: string;
+  nextText?: string;
   className?: string;
 }

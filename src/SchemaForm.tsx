@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import type { SchemaFormProps, FormFieldSchema } from './types';
 import { useSchemaForm } from './useSchemaForm';
+import { groupFieldsBySection, isFieldVisible } from './conditions';
 import './styles.css';
 
 export const SchemaForm: React.FC<SchemaFormProps> = ({
@@ -8,12 +9,40 @@ export const SchemaForm: React.FC<SchemaFormProps> = ({
   initialValues = {},
   onSubmit,
   submitText = 'Submit',
+  wizard = false,
+  prevText = 'Previous',
+  nextText = 'Next',
   className = '',
 }) => {
-  const { values, errors, setFieldValue, validate } = useSchemaForm(schema, initialValues);
+  const { values, errors, setFieldValue, validate, validateFields } = useSchemaForm(
+    schema,
+    initialValues
+  );
+  const steps = useMemo(() => groupFieldsBySection(schema), [schema]);
+  const [currentStepIndex, setCurrentStepIndex] = useState(0);
+
+  const isWizardActive = wizard && steps.length > 1;
+  const activeStep = steps[currentStepIndex] ?? steps[0];
+  const fieldsToRender = isWizardActive && activeStep ? activeStep.fields : schema;
+  const isLastStep = !isWizardActive || currentStepIndex >= steps.length - 1;
+
+  const handleNext = () => {
+    if (!activeStep) return;
+    if (validateFields(activeStep.fields)) {
+      setCurrentStepIndex((prev) => Math.min(steps.length - 1, prev + 1));
+    }
+  };
+
+  const handlePrev = () => {
+    setCurrentStepIndex((prev) => Math.max(0, prev - 1));
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isLastStep) {
+      handleNext();
+      return;
+    }
     if (validate()) {
       onSubmit(values);
     }
@@ -147,9 +176,37 @@ export const SchemaForm: React.FC<SchemaFormProps> = ({
 
   return (
     <form className={`schema-form ${className}`} onSubmit={handleSubmit}>
+      {isWizardActive && (
+        <div
+          className="schema-form-steps"
+          style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}
+        >
+          {steps.map((step, index) => (
+            <button
+              key={step.name}
+              type="button"
+              onClick={() => {
+                if (index < currentStepIndex) setCurrentStepIndex(index);
+              }}
+              aria-current={index === currentStepIndex ? 'step' : undefined}
+              style={{
+                padding: '6px 12px',
+                borderRadius: '6px',
+                border: '1px solid #cbd5e1',
+                background: index === currentStepIndex ? '#0f172a' : '#f8fafc',
+                color: index === currentStepIndex ? '#ffffff' : '#334155',
+                cursor: index < currentStepIndex ? 'pointer' : 'default',
+              }}
+            >
+              {index + 1}. {step.name}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="schema-form-grid">
-        {schema.map((field) => {
-          if (field.condition && !field.condition(values)) {
+        {fieldsToRender.map((field) => {
+          if (!isFieldVisible(field, values)) {
             return null;
           }
 
@@ -179,9 +236,31 @@ export const SchemaForm: React.FC<SchemaFormProps> = ({
         })}
       </div>
 
-      <button type="submit" className="schema-form-submit-btn">
-        {submitText}
-      </button>
+      <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
+        {isWizardActive && currentStepIndex > 0 && (
+          <button
+            type="button"
+            className="schema-form-submit-btn"
+            onClick={handlePrev}
+          >
+            {prevText}
+          </button>
+        )}
+
+        {isLastStep ? (
+          <button type="submit" className="schema-form-submit-btn">
+            {submitText}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="schema-form-submit-btn"
+            onClick={handleNext}
+          >
+            {nextText}
+          </button>
+        )}
+      </div>
     </form>
   );
 };
